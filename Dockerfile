@@ -7,8 +7,10 @@ FROM deps AS build
 RUN pnpm install --frozen-lockfile
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm build && pnpm exec tsc server.ts next.config.ts --outDir /compiled --esModuleInterop --module commonjs --target ES2022 --skipLibCheck
-RUN rm -rf .next/cache
+RUN pnpm build && pnpm exec tsc server.ts --outDir /compiled --esModuleInterop --module commonjs --target ES2022 --skipLibCheck
+# Next loads the default export of a native ES module.
+RUN pnpm exec tsc next.config.ts --outDir /compiled --module ESNext --moduleResolution bundler --target ES2022 --skipLibCheck && \
+    mv /compiled/next.config.js /compiled/next.config.mjs && rm -rf .next/cache
 
 # The custom WebSocket server needs Next at runtime, but not the SWC compiler.
 FROM deps AS production
