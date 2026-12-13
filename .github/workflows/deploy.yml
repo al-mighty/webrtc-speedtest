@@ -1,0 +1,52 @@
+name: Deploy webrtc-speedtest
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - name: Build release
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/release"
+          out="$RUNNER_TEMP/release"
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t demo:ci .
+          docker image inspect demo:ci --format '{{.Id}}' > "$out/image.id"
+          docker save "$(cat "$out/image.id")" -o "$out/image.tar"
+      - name: Deploy verified release
+        env:
+          HOST_PIN: ${{ secrets.DEMO_KNOWN_HOST }}
+          DEPLOY_KEY: ${{ secrets.DEMO_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          printf '%s\n' "$HOST_PIN" > "$dir/known_hosts"
+          host=${HOST_PIN%% *}
+          unset DEPLOY_KEY HOST_PIN
+          tar -C "$RUNNER_TEMP/release" -cf - . | zstd -q -T2 -3 | \
+            ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" -o ServerAliveInterval=20 \
+              -i "$dir/key" "root@$host" "$GITHUB_SHA"
+      - name: Check public demo
+        run: node .github/smoke.mjs
