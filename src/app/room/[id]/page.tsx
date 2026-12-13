@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { createPeerConnection, createDataChannel } from '@/lib/webrtc';
 import { runLatencyTest, runBandwidthTest, runPacketLossTest, type SpeedTestResults } from '@/lib/speed-test';
@@ -223,7 +224,7 @@ export default function RoomPage() {
       )}
 
       <footer className="absolute bottom-6 text-xs text-[#8b94a8]">
-        <a href="/" className="hover:text-[#d4ff3a] transition">← Back</a>
+        <Link href="/" className="hover:text-[#d4ff3a] transition">← Back</Link>
         {' · '}
         <a href="https://cheslav.space" className="hover:text-[#d4ff3a] transition">Vyacheslav Kovalev</a>
       </footer>
